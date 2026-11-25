@@ -21,7 +21,11 @@ from fastapi.middleware.cors import (
 
 from fastapi.responses import (
     FileResponse,
+    StreamingResponse,
 )
+
+
+from pydantic import BaseModel, Field
 
 
 from domain.Lote import Lote
@@ -32,6 +36,16 @@ from infrastructure.excel_reader import (
 
 from services.premark_service import (
     generar_premark,
+)
+
+
+from services.attendance_service import (
+    generar_excel_asistencia,
+    generar_pdf_asistencia,
+)
+
+from services.email_service import (
+    enviar_notificacion_inasistencia,
 )
 
 
@@ -179,10 +193,6 @@ def health():
 # PREVIEW DEL EXCEL
 # =========================================================
 
-@app.post(
-    "/excel/preview"
-)
-
 @app.post("/excel/preview")
 async def preview_excel(
     excel: UploadFile = File(...),
@@ -291,6 +301,13 @@ async def preview_excel(
 
                 "ciudad":
                     estudiante.ciudad,
+
+                "correo":
+                    getattr(
+                        estudiante,
+                        "correo",
+                        ""
+                    ),
 
             })
 
@@ -997,3 +1014,428 @@ def descargar_premark(
         ),
 
     )
+
+# =========================================================
+# ASISTENCIA - MODELOS
+# =========================================================
+
+class RegistroJornada(BaseModel):
+
+    entrada: str | None = None
+
+    salida: str | None = None
+
+
+class JornadasAsistencia(BaseModel):
+
+    manana: RegistroJornada = Field(
+        default_factory=RegistroJornada
+    )
+
+    tarde: RegistroJornada = Field(
+        default_factory=RegistroJornada
+    )
+
+
+class AsistenciaEstudiante(BaseModel):
+
+    documento: str
+
+    nombre: str
+
+    colegio: str = ""
+
+    grupo: str = ""
+
+    grado: str = ""
+
+    ciudad: str = ""
+
+    correo: str = ""
+
+    jornadas: JornadasAsistencia = Field(
+        default_factory=JornadasAsistencia
+    )
+
+    notificado: bool = False
+
+    notificado_en: str | None = None
+
+    notificacion_error: str | None = None
+
+
+class AsistenciaBase(BaseModel):
+
+    fecha: str = ""
+
+    evaluacion: str = ""
+
+    hoja: str = ""
+
+    grado: str = ""
+
+    jornada: str = ""
+
+    sesion: str = ""
+
+
+class AsistenciaExportacion(
+    AsistenciaBase
+):
+
+    estudiantes: list[
+        AsistenciaEstudiante
+    ]
+
+
+class NotificacionIndividual(
+    AsistenciaBase
+):
+
+    estudiante: AsistenciaEstudiante
+
+
+# =========================================================
+# ASISTENCIA - EXPORTAR EXCEL
+# =========================================================
+
+@app.post(
+    "/asistencia/exportar/excel"
+)
+def exportar_asistencia_excel(
+    datos: AsistenciaExportacion
+):
+
+    if not datos.estudiantes:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No hay estudiantes "
+                "para exportar."
+            ),
+        )
+
+
+    contenido = generar_excel_asistencia(
+        datos.model_dump()
+    )
+
+
+    return StreamingResponse(
+        contenido,
+        media_type=(
+            "application/vnd.openxmlformats-"
+            "officedocument.spreadsheetml.sheet"
+        ),
+        headers={
+            "Content-Disposition":
+                'attachment; filename="Asistencia_VisionU.xlsx"'
+        },
+    )
+
+
+# =========================================================
+# ASISTENCIA - EXPORTAR PDF
+# =========================================================
+
+@app.post(
+    "/asistencia/exportar/pdf"
+)
+def exportar_asistencia_pdf(
+    datos: AsistenciaExportacion
+):
+
+    if not datos.estudiantes:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No hay estudiantes "
+                "para exportar."
+            ),
+        )
+
+
+    contenido = generar_pdf_asistencia(
+        datos.model_dump()
+    )
+
+
+    return StreamingResponse(
+        contenido,
+        media_type=(
+            "application/pdf"
+        ),
+        headers={
+            "Content-Disposition":
+                'attachment; filename="Asistencia_VisionU.pdf"'
+        },
+    )
+
+
+# =========================================================
+# ASISTENCIA - NOTIFICAR INDIVIDUAL
+# Solo se usa para ausencia total del día:
+# no hay entrada ni en mañana ni en tarde.
+# =========================================================
+
+@app.post(
+    "/asistencia/notificar"
+)
+def notificar_inasistencia(
+    datos: NotificacionIndividual
+):
+
+    payload = datos.model_dump()
+
+    estudiante = payload.pop(
+        "estudiante"
+    )
+
+
+    jornadas = (
+        estudiante.get(
+            "jornadas"
+        )
+        or
+        {}
+    )
+
+
+    manana = (
+        jornadas.get(
+            "manana"
+        )
+        or
+        {}
+    )
+
+
+    tarde = (
+        jornadas.get(
+            "tarde"
+        )
+        or
+        {}
+    )
+
+
+    if (
+        manana.get(
+            "entrada"
+        )
+        or
+        tarde.get(
+            "entrada"
+        )
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "El estudiante tiene al menos "
+                "una entrada registrada."
+            ),
+        )
+
+
+    payload[
+        "jornada"
+    ] = "Mañana y Tarde"
+
+
+    try:
+
+        return (
+            enviar_notificacion_inasistencia(
+                estudiante,
+                payload
+            )
+        )
+
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(
+                error
+            ),
+        )
+
+
+# =========================================================
+# ASISTENCIA - NOTIFICAR AUSENTES TOTALES
+# =========================================================
+
+@app.post(
+    "/asistencia/notificar-ausentes"
+)
+def notificar_ausentes(
+    datos: AsistenciaExportacion
+):
+
+    payload = datos.model_dump()
+
+    estudiantes = payload.pop(
+        "estudiantes"
+    )
+
+
+    payload[
+        "jornada"
+    ] = "Mañana y Tarde"
+
+
+    resultados = []
+
+    enviados = 0
+
+    sin_correo = 0
+
+    errores = 0
+
+    omitidos = 0
+
+
+    for estudiante in estudiantes:
+
+        jornadas = (
+            estudiante.get(
+                "jornadas"
+            )
+            or
+            {}
+        )
+
+
+        manana = (
+            jornadas.get(
+                "manana"
+            )
+            or
+            {}
+        )
+
+
+        tarde = (
+            jornadas.get(
+                "tarde"
+            )
+            or
+            {}
+        )
+
+
+        # Si tiene entrada en cualquiera de las dos jornadas,
+        # no es una ausencia total y no se notifica aquí.
+
+        if (
+            manana.get(
+                "entrada"
+            )
+            or
+            tarde.get(
+                "entrada"
+            )
+        ):
+
+            omitidos += 1
+
+            continue
+
+
+        if estudiante.get(
+            "notificado"
+        ):
+
+            omitidos += 1
+
+            continue
+
+
+        correo = str(
+            estudiante.get(
+                "correo"
+            )
+            or
+            ""
+        ).strip()
+
+
+        if not correo:
+
+            sin_correo += 1
+
+            resultados.append({
+                "documento":
+                    estudiante.get(
+                        "documento",
+                        ""
+                    ),
+                "correo":
+                    "",
+                "enviado":
+                    False,
+                "enviado_en":
+                    None,
+                "detalle":
+                    "Sin correo registrado.",
+            })
+
+            continue
+
+
+        try:
+
+            resultado = (
+                enviar_notificacion_inasistencia(
+                    estudiante,
+                    payload
+                )
+            )
+
+
+            enviados += 1
+
+            resultados.append(
+                resultado
+            )
+
+
+        except Exception as error:
+
+            errores += 1
+
+            resultados.append({
+                "documento":
+                    estudiante.get(
+                        "documento",
+                        ""
+                    ),
+                "correo":
+                    correo,
+                "enviado":
+                    False,
+                "enviado_en":
+                    None,
+                "detalle":
+                    str(
+                        error
+                    ),
+            })
+
+
+    return {
+        "enviados":
+            enviados,
+        "sin_correo":
+            sin_correo,
+        "errores":
+            errores,
+        "omitidos":
+            omitidos,
+        "resultados":
+            resultados,
+    }

@@ -31,23 +31,40 @@ function Sidebar() {
 
   useEffect(() => {
 
+    let activo = true;
+
     async function comprobarBackend() {
 
       try {
 
         await verificarBackend();
 
-        setBackendOnline(true);
+        if (activo) {
+          setBackendOnline(true);
+        }
 
       } catch {
 
-        setBackendOnline(false);
+        if (activo) {
+          setBackendOnline(false);
+        }
 
       }
 
     }
 
     comprobarBackend();
+
+    const intervalo =
+      setInterval(
+        comprobarBackend,
+        10000
+      );
+
+    return () => {
+      activo = false;
+      clearInterval(intervalo);
+    };
 
   }, []);
 
@@ -58,22 +75,15 @@ function Sidebar() {
 
       <div>
 
-        {/* ================================================= */}
-        {/* MARCA */}
-        {/* ================================================= */}
-
         <div className="brand">
 
           <div className="brand-name">
-
             <span className="brand-vision">
               VISIÓN
             </span>
-
             <span className="brand-u">
               U
             </span>
-
           </div>
 
           <span className="brand-subtitle">
@@ -82,10 +92,6 @@ function Sidebar() {
 
         </div>
 
-
-        {/* ================================================= */}
-        {/* MENÚ */}
-        {/* ================================================= */}
 
         <nav className="sidebar-nav">
 
@@ -98,13 +104,8 @@ function Sidebar() {
               }`
             }
           >
-
             <Home size={19} />
-
-            <span>
-              Inicio
-            </span>
-
+            <span>Inicio</span>
           </NavLink>
 
 
@@ -116,13 +117,8 @@ function Sidebar() {
               }`
             }
           >
-
             <FileText size={19} />
-
-            <span>
-              Premarcado
-            </span>
-
+            <span>Premarcado</span>
           </NavLink>
 
 
@@ -130,63 +126,38 @@ function Sidebar() {
             className="nav-item nav-item-disabled"
             disabled
           >
-
             <Library size={19} />
-
-            <span>
-              Biblioteca
-            </span>
-
-            <small>
-              Próximamente
-            </small>
-
+            <span>Biblioteca</span>
+            <small>Próximamente</small>
           </button>
 
 
-          <button
-            className="nav-item nav-item-disabled"
-            disabled
+          <NavLink
+            to="/asistencia"
+            className={({ isActive }) =>
+              `nav-item ${
+                isActive ? "nav-item-active" : ""
+              }`
+            }
           >
-
             <ClipboardCheck size={19} />
-
-            <span>
-              Asistencia
-            </span>
-
-            <small>
-              Próximamente
-            </small>
-
-          </button>
+            <span>Asistencia</span>
+          </NavLink>
 
 
           <button
             className="nav-item nav-item-disabled"
             disabled
           >
-
             <School size={19} />
-
-            <span>
-              Salones
-            </span>
-
-            <small>
-              Próximamente
-            </small>
-
+            <span>Salones</span>
+            <small>Próximamente</small>
           </button>
 
         </nav>
 
       </div>
 
-
-      {/* ================================================= */}
-      {/* ESTADO BACKEND */}
-      {/* ================================================= */}
 
       <div className="sidebar-footer">
 
@@ -203,12 +174,10 @@ function Sidebar() {
           />
 
           <span>
-
             {backendOnline
               ? "Sistema conectado"
               : "Backend desconectado"
             }
-
           </span>
 
         </div>

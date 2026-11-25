@@ -8,6 +8,7 @@ import Sidebar from "./components/Sidebar";
 
 import Home from "./pages/Home";
 import Premarcado from "./pages/Premarcado";
+import Asistencia from "./pages/Asistencia";
 
 
 function App() {
@@ -28,6 +29,11 @@ function App() {
           <Route
             path="/premarcado"
             element={<Premarcado />}
+          />
+
+          <Route
+            path="/asistencia"
+            element={<Asistencia />}
           />
 
           <Route

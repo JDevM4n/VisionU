@@ -3,6 +3,32 @@ const API_URL =
   "http://127.0.0.1:8000";
 
 
+async function obtenerError(
+  respuesta,
+  mensajeDefault
+) {
+
+  try {
+
+    const error =
+      await respuesta.json();
+
+
+    return (
+      error.detail
+      ||
+      mensajeDefault
+    );
+
+  } catch {
+
+    return mensajeDefault;
+
+  }
+
+}
+
+
 // =========================================================
 // HEALTH
 // =========================================================
@@ -53,10 +79,11 @@ export async function analizarExcel({
     hoja
   );
 
+
   datos.append(
-  "grado",
-  grado
-);
+    "grado",
+    grado
+  );
 
 
   let respuesta;
@@ -66,22 +93,18 @@ export async function analizarExcel({
 
     respuesta =
       await fetch(
-
         `${API_URL}/excel/preview`,
-
         {
           method: "POST",
           body: datos,
         }
-
       );
 
 
   } catch {
 
     throw new Error(
-      "No se pudo conectar "
-      + "con VisionU."
+      "No se pudo conectar con VisionU."
     );
 
   }
@@ -89,16 +112,11 @@ export async function analizarExcel({
 
   if (!respuesta.ok) {
 
-    const error =
-      await respuesta.json();
-
-
     throw new Error(
-
-      error.detail
-      ||
-      "No se pudo analizar el Excel."
-
+      await obtenerError(
+        respuesta,
+        "No se pudo analizar el Excel."
+      )
     );
 
   }
@@ -109,7 +127,7 @@ export async function analizarExcel({
 
 
 // =========================================================
-// INICIAR GENERACIÓN
+// PREMARCADO
 // =========================================================
 
 export async function iniciarPremarcado({
@@ -179,33 +197,21 @@ export async function iniciarPremarcado({
 
   const respuesta =
     await fetch(
-
       `${API_URL}/premarcado/iniciar`,
-
       {
-
         method: "POST",
-
         body: datos,
-
       }
-
     );
 
 
   if (!respuesta.ok) {
 
-    const error =
-      await respuesta.json();
-
-
     throw new Error(
-
-      error.detail
-      ||
-      "No fue posible iniciar "
-      + "el premarcado."
-
+      await obtenerError(
+        respuesta,
+        "No fue posible iniciar el premarcado."
+      )
     );
 
   }
@@ -214,10 +220,6 @@ export async function iniciarPremarcado({
   return respuesta.json();
 }
 
-
-// =========================================================
-// CONSULTAR PROGRESO
-// =========================================================
 
 export async function obtenerEstadoPremarcado(
   jobId
@@ -225,25 +227,17 @@ export async function obtenerEstadoPremarcado(
 
   const respuesta =
     await fetch(
-
       `${API_URL}/premarcado/estado/${jobId}`
-
     );
 
 
   if (!respuesta.ok) {
 
-    const error =
-      await respuesta.json();
-
-
     throw new Error(
-
-      error.detail
-      ||
-      "No fue posible consultar "
-      + "el progreso."
-
+      await obtenerError(
+        respuesta,
+        "No fue posible consultar el progreso."
+      )
     );
 
   }
@@ -253,39 +247,179 @@ export async function obtenerEstadoPremarcado(
 }
 
 
-// =========================================================
-// DESCARGAR PDF
-// =========================================================
-
 export async function descargarPremarcado(
   jobId
 ) {
 
   const respuesta =
     await fetch(
-
       `${API_URL}/premarcado/descargar/${jobId}`
-
     );
 
 
   if (!respuesta.ok) {
 
-    const error =
-      await respuesta.json();
-
-
     throw new Error(
-
-      error.detail
-      ||
-      "No fue posible descargar "
-      + "el PDF."
-
+      await obtenerError(
+        respuesta,
+        "No fue posible descargar el PDF."
+      )
     );
 
   }
 
 
   return respuesta.blob();
+}
+
+
+// =========================================================
+// ASISTENCIA - EXPORTAR
+// =========================================================
+
+export async function exportarAsistenciaExcel(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/asistencia/exportar/excel`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible exportar la asistencia a Excel."
+      )
+    );
+
+  }
+
+
+  return respuesta.blob();
+}
+
+
+export async function exportarAsistenciaPdf(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/asistencia/exportar/pdf`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible exportar la asistencia a PDF."
+      )
+    );
+
+  }
+
+
+  return respuesta.blob();
+}
+
+
+// =========================================================
+// ASISTENCIA - NOTIFICACIONES
+// =========================================================
+
+export async function notificarInasistencia(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/asistencia/notificar`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible enviar la notificación."
+      )
+    );
+
+  }
+
+
+  return respuesta.json();
+}
+
+
+export async function notificarAusentes(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/asistencia/notificar-ausentes`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible enviar las notificaciones."
+      )
+    );
+
+  }
+
+
+  return respuesta.json();
 }
