@@ -9,10 +9,13 @@ import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Premarcado from "./pages/Premarcado";
 import Asistencia from "./pages/Asistencia";
+import Salones from "./pages/Salones";
 
 
 function App() {
+
   return (
+
     <div className="app-shell">
 
       <Sidebar />
@@ -37,8 +40,18 @@ function App() {
           />
 
           <Route
+            path="/salones"
+            element={<Salones />}
+          />
+
+          <Route
             path="*"
-            element={<Navigate to="/" replace />}
+            element={
+              <Navigate
+                to="/"
+                replace
+              />
+            }
           />
 
         </Routes>
@@ -46,7 +59,10 @@ function App() {
       </main>
 
     </div>
+
   );
+
 }
+
 
 export default App;

@@ -13,7 +13,6 @@ async function obtenerError(
     const error =
       await respuesta.json();
 
-
     return (
       error.detail
       ||
@@ -40,7 +39,6 @@ export async function verificarBackend() {
       `${API_URL}/health`
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
@@ -48,7 +46,6 @@ export async function verificarBackend() {
     );
 
   }
-
 
   return respuesta.json();
 }
@@ -67,27 +64,22 @@ export async function analizarExcel({
   const datos =
     new FormData();
 
-
   datos.append(
     "excel",
     excel
   );
-
 
   datos.append(
     "hoja",
     hoja
   );
 
-
   datos.append(
     "grado",
     grado
   );
 
-
   let respuesta;
-
 
   try {
 
@@ -100,7 +92,6 @@ export async function analizarExcel({
         }
       );
 
-
   } catch {
 
     throw new Error(
@@ -108,7 +99,6 @@ export async function analizarExcel({
     );
 
   }
-
 
   if (!respuesta.ok) {
 
@@ -121,7 +111,6 @@ export async function analizarExcel({
 
   }
 
-
   return respuesta.json();
 }
 
@@ -131,7 +120,6 @@ export async function analizarExcel({
 // =========================================================
 
 export async function iniciarPremarcado({
-
   plantilla,
   excel,
   fecha,
@@ -140,60 +128,50 @@ export async function iniciarPremarcado({
   jornada,
   sesion,
   hoja,
-
 }) {
 
   const datos =
     new FormData();
-
 
   datos.append(
     "plantilla",
     plantilla
   );
 
-
   datos.append(
     "excel",
     excel
   );
-
 
   datos.append(
     "fecha",
     fecha
   );
 
-
   datos.append(
     "evaluacion",
     evaluacion
   );
-
 
   datos.append(
     "grado",
     grado
   );
 
-
   datos.append(
     "jornada",
     jornada
   );
-
 
   datos.append(
     "sesion",
     sesion
   );
 
-
   datos.append(
     "hoja",
     hoja
   );
-
 
   const respuesta =
     await fetch(
@@ -203,7 +181,6 @@ export async function iniciarPremarcado({
         body: datos,
       }
     );
-
 
   if (!respuesta.ok) {
 
@@ -215,7 +192,6 @@ export async function iniciarPremarcado({
     );
 
   }
-
 
   return respuesta.json();
 }
@@ -230,7 +206,6 @@ export async function obtenerEstadoPremarcado(
       `${API_URL}/premarcado/estado/${jobId}`
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
@@ -241,7 +216,6 @@ export async function obtenerEstadoPremarcado(
     );
 
   }
-
 
   return respuesta.json();
 }
@@ -256,7 +230,6 @@ export async function descargarPremarcado(
       `${API_URL}/premarcado/descargar/${jobId}`
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
@@ -268,13 +241,12 @@ export async function descargarPremarcado(
 
   }
 
-
   return respuesta.blob();
 }
 
 
 // =========================================================
-// ASISTENCIA - EXPORTAR
+// ASISTENCIA - EXPORTAR FORMATO OFICIAL
 // =========================================================
 
 export async function exportarAsistenciaExcel(
@@ -296,54 +268,16 @@ export async function exportarAsistenciaExcel(
       }
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
       await obtenerError(
         respuesta,
-        "No fue posible exportar la asistencia a Excel."
+        "No fue posible exportar la asistencia."
       )
     );
 
   }
-
-
-  return respuesta.blob();
-}
-
-
-export async function exportarAsistenciaPdf(
-  datos
-) {
-
-  const respuesta =
-    await fetch(
-      `${API_URL}/asistencia/exportar/pdf`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type":
-            "application/json",
-        },
-        body: JSON.stringify(
-          datos
-        ),
-      }
-    );
-
-
-  if (!respuesta.ok) {
-
-    throw new Error(
-      await obtenerError(
-        respuesta,
-        "No fue posible exportar la asistencia a PDF."
-      )
-    );
-
-  }
-
 
   return respuesta.blob();
 }
@@ -372,7 +306,6 @@ export async function notificarInasistencia(
       }
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
@@ -383,7 +316,6 @@ export async function notificarInasistencia(
     );
 
   }
-
 
   return respuesta.json();
 }
@@ -408,7 +340,6 @@ export async function notificarAusentes(
       }
     );
 
-
   if (!respuesta.ok) {
 
     throw new Error(
@@ -420,6 +351,81 @@ export async function notificarAusentes(
 
   }
 
+  return respuesta.json();
+}
+
+
+// =========================================================
+// SALONES - DISTRIBUIR
+// =========================================================
+
+export async function distribuirSalones(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/salones/distribuir`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible distribuir los estudiantes."
+      )
+    );
+
+  }
 
   return respuesta.json();
+}
+
+
+// =========================================================
+// SALONES - EXPORTAR FORMATO OFICIAL
+// =========================================================
+
+export async function exportarSalonesExcel(
+  datos
+) {
+
+  const respuesta =
+    await fetch(
+      `${API_URL}/salones/exportar/excel`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type":
+            "application/json",
+        },
+        body: JSON.stringify(
+          datos
+        ),
+      }
+    );
+
+  if (!respuesta.ok) {
+
+    throw new Error(
+      await obtenerError(
+        respuesta,
+        "No fue posible exportar la distribución."
+      )
+    );
+
+  }
+
+  return respuesta.blob();
 }

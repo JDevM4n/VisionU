@@ -3,18 +3,43 @@ from openpyxl import load_workbook
 from domain.Estudiante import Estudiante
 
 
-def normalizar_nombre_hoja(nombre):
-    return str(nombre).strip().casefold()
+def normalizar_nombre_hoja(
+    nombre
+):
+
+    return (
+        str(nombre)
+        .strip()
+        .casefold()
+    )
 
 
-def encontrar_hoja(workbook, nombre_solicitado):
-    nombre_normalizado = normalizar_nombre_hoja(nombre_solicitado)
+def encontrar_hoja(
+    workbook,
+    nombre_solicitado,
+):
+
+    nombre_normalizado = (
+        normalizar_nombre_hoja(
+            nombre_solicitado
+        )
+    )
 
     for nombre_real in workbook.sheetnames:
-        if normalizar_nombre_hoja(nombre_real) == nombre_normalizado:
+
+        if (
+            normalizar_nombre_hoja(
+                nombre_real
+            )
+            ==
+            nombre_normalizado
+        ):
+
             return nombre_real
 
-    disponibles = ", ".join(workbook.sheetnames)
+    disponibles = ", ".join(
+        workbook.sheetnames
+    )
 
     raise ValueError(
         f"No existe la hoja '{nombre_solicitado}'. "
@@ -22,23 +47,43 @@ def encontrar_hoja(workbook, nombre_solicitado):
     )
 
 
-def encontrar_fila_encabezado(hoja):
-    for numero_fila, filas in enumerate(hoja.iter_rows(), start=1):
+def encontrar_fila_encabezado(
+    hoja
+):
+
+    for numero_fila, filas in enumerate(
+        hoja.iter_rows(),
+        start=1
+    ):
+
         for celda in filas:
-            if not isinstance(celda.value, str):
+
+            if not isinstance(
+                celda.value,
+                str
+            ):
                 continue
 
-            texto = celda.value.strip().upper()
+            texto = (
+                celda.value
+                .strip()
+                .upper()
+            )
 
             if "DOCUMENTO" in texto:
+
                 return numero_fila
 
     raise ValueError(
-        "No se pudo encontrar la fila de encabezados del Excel."
+        "No se pudo encontrar la fila "
+        "de encabezados del Excel."
     )
 
 
-def normalizar_encabezado(valor):
+def normalizar_encabezado(
+    valor
+):
+
     if valor is None:
         return ""
 
@@ -51,114 +96,206 @@ def normalizar_encabezado(valor):
     )
 
 
-def obtener_columnas(hoja, fila_encabezado):
+def obtener_columnas(
+    hoja,
+    fila_encabezado,
+):
+
     columnas = {}
 
-    for indice, celda in enumerate(hoja[fila_encabezado]):
-        texto = normalizar_encabezado(celda.value)
+    for indice, celda in enumerate(
+        hoja[fila_encabezado]
+    ):
+
+        texto = normalizar_encabezado(
+            celda.value
+        )
 
         if texto == "":
             continue
 
-        if "DOCUMENTO" in texto and "documento" not in columnas:
-            columnas["documento"] = indice
+        if (
+            "DOCUMENTO" in texto
+            and
+            "documento" not in columnas
+        ):
+
+            columnas[
+                "documento"
+            ] = indice
 
         elif (
-            "NOMBRE COMPLETO ESTUDIANTE" in texto
-            or "NOMBRE COMPLETO" in texto
-            or texto == "NOMBRE"
+            "NOMBRE COMPLETO ESTUDIANTE"
+            in texto
+            or
+            "NOMBRE COMPLETO"
+            in texto
+            or
+            texto == "NOMBRE"
         ):
+
             if "nombre" not in columnas:
-                columnas["nombre"] = indice
+
+                columnas[
+                    "nombre"
+                ] = indice
 
         elif texto == "COLEGIO":
-            columnas["colegio"] = indice
+
+            columnas[
+                "colegio"
+            ] = indice
 
         elif texto == "GRUPO":
-            columnas["grupo"] = indice
 
-        elif texto == "MUNICIPIO" or texto == "CIUDAD":
-            columnas["ciudad"] = indice
+            columnas[
+                "grupo"
+            ] = indice
 
         elif (
-            ("CORREO" in texto or "EMAIL" in texto or "E-MAIL" in texto)
-            and "correo" not in columnas
+            texto == "MUNICIPIO"
+            or
+            texto == "CIUDAD"
         ):
-            columnas["correo"] = indice
+
+            columnas[
+                "ciudad"
+            ] = indice
+
+        elif (
+            texto == "CURSO"
+            and
+            "curso" not in columnas
+        ):
+
+            columnas[
+                "curso"
+            ] = indice
+
+        elif (
+            (
+                "CORREO" in texto
+                or
+                "EMAIL" in texto
+                or
+                "E-MAIL" in texto
+            )
+            and
+            "correo" not in columnas
+        ):
+
+            columnas[
+                "correo"
+            ] = indice
 
     campos_obligatorios = [
         "documento",
         "nombre",
-        "colegio",
-        "grupo",
-        "ciudad",
     ]
 
     faltantes = [
         campo
-        for campo in campos_obligatorios
+        for campo
+        in campos_obligatorios
         if campo not in columnas
     ]
 
     if faltantes:
+
         raise ValueError(
             "No se encontraron estas columnas: "
-            + ", ".join(faltantes)
+            + ", ".join(
+                faltantes
+            )
         )
 
-    print("Columnas detectadas:", columnas)
+    print(
+        "Columnas detectadas:",
+        columnas
+    )
 
     return columnas
 
 
-def limpiar_texto(valor):
+def limpiar_texto(
+    valor
+):
+
     if valor is None:
         return ""
 
-    return str(valor).strip()
+    return (
+        str(valor)
+        .strip()
+    )
 
 
-def limpiar_documento(valor):
+def limpiar_documento(
+    valor
+):
+
     if valor is None:
         return ""
 
-    if isinstance(valor, float) and valor.is_integer():
-        return str(int(valor))
+    if isinstance(
+        valor,
+        float
+    ):
 
-    return str(valor).strip()
+        if valor.is_integer():
+
+            return str(
+                int(valor)
+            )
+
+    return (
+        str(valor)
+        .strip()
+    )
 
 
-def agregar_estudiantes(ruta_archivo, nombre_hoja, grado):
+def valor_columna(
+    fila,
+    columnas,
+    nombre,
+):
+
+    if nombre not in columnas:
+        return ""
+
+    return fila[
+        columnas[
+            nombre
+        ]
+    ].value
+
+
+def agregar_estudiantes(
+    ruta_archivo,
+    nombre_hoja,
+    grado,
+):
+
     workbook = load_workbook(
         ruta_archivo,
         data_only=True
     )
 
     try:
+
         nombre_real = encontrar_hoja(
             workbook,
             nombre_hoja
         )
 
-        print(
-            "Hoja solicitada:",
-            repr(nombre_hoja)
-        )
+        hoja = workbook[
+            nombre_real
+        ]
 
-        print(
-            "Hoja encontrada:",
-            repr(nombre_real)
-        )
-
-        hoja = workbook[nombre_real]
-
-        fila_encabezado = encontrar_fila_encabezado(
-            hoja
-        )
-
-        print(
-            "Fila de encabezados:",
-            fila_encabezado
+        fila_encabezado = (
+            encontrar_fila_encabezado(
+                hoja
+            )
         )
 
         columnas = obtener_columnas(
@@ -169,42 +306,82 @@ def agregar_estudiantes(ruta_archivo, nombre_hoja, grado):
         estudiantes = []
 
         for fila in hoja.iter_rows(
-            min_row=fila_encabezado + 1
+            min_row=
+                fila_encabezado + 1
         ):
-            documento = fila[columnas["documento"]].value
-            nombre = fila[columnas["nombre"]].value
-            colegio = fila[columnas["colegio"]].value
-            grupo = fila[columnas["grupo"]].value
-            ciudad = fila[columnas["ciudad"]].value
 
-            correo = ""
-
-            if "correo" in columnas:
-                correo = fila[columnas["correo"]].value
-
-            if documento is None or nombre is None:
-                continue
-
-            documento = limpiar_documento(documento)
-            nombre = limpiar_texto(nombre)
-            colegio = limpiar_texto(colegio)
-            grupo = limpiar_texto(grupo)
-            ciudad = limpiar_texto(ciudad)
-            correo = limpiar_texto(correo)
-            grado_estudiante = limpiar_texto(grado)
-
-            estudiante = Estudiante(
-                documento,
-                nombre,
-                colegio,
-                grupo,
-                grado_estudiante,
-                ciudad
+            documento = valor_columna(
+                fila,
+                columnas,
+                "documento",
             )
 
-            # Correo opcional: no cambiamos la firma de Estudiante
-            # para no romper Premarcado.
-            estudiante.correo = correo
+            nombre = valor_columna(
+                fila,
+                columnas,
+                "nombre",
+            )
+
+            if (
+                documento is None
+                or
+                nombre is None
+            ):
+
+                continue
+
+            estudiante = Estudiante(
+                limpiar_documento(
+                    documento
+                ),
+                limpiar_texto(
+                    nombre
+                ),
+                limpiar_texto(
+                    valor_columna(
+                        fila,
+                        columnas,
+                        "colegio",
+                    )
+                ),
+                limpiar_texto(
+                    valor_columna(
+                        fila,
+                        columnas,
+                        "grupo",
+                    )
+                ),
+                limpiar_texto(
+                    grado
+                ),
+                limpiar_texto(
+                    valor_columna(
+                        fila,
+                        columnas,
+                        "ciudad",
+                    )
+                ),
+            )
+
+            estudiante.correo = (
+                limpiar_texto(
+                    valor_columna(
+                        fila,
+                        columnas,
+                        "correo",
+                    )
+                )
+            )
+
+            estudiante.curso = (
+                limpiar_texto(
+                    valor_columna(
+                        fila,
+                        columnas,
+                        "curso",
+                    )
+                )
+            )
 
             estudiantes.append(
                 estudiante
@@ -218,4 +395,5 @@ def agregar_estudiantes(ruta_archivo, nombre_hoja, grado):
         return estudiantes
 
     finally:
+
         workbook.close()

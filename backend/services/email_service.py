@@ -7,14 +7,23 @@ from email.message import EmailMessage
 from email.utils import formataddr
 
 
-def _texto(valor):
+def _texto(
+    valor
+):
+
     if valor is None:
         return ""
 
-    return str(valor).strip()
+    return str(
+        valor
+    ).strip()
 
 
-def _booleano_entorno(nombre, valor_default="true"):
+def _booleano_entorno(
+    nombre,
+    valor_default="true",
+):
+
     valor = os.getenv(
         nombre,
         valor_default
@@ -36,8 +45,11 @@ def _booleano_entorno(nombre, valor_default="true"):
 
 
 def obtener_configuracion_email():
+
     host = _texto(
-        os.getenv("EMAIL_HOST")
+        os.getenv(
+            "EMAIL_HOST"
+        )
     )
 
     port = int(
@@ -48,15 +60,21 @@ def obtener_configuracion_email():
     )
 
     usuario = _texto(
-        os.getenv("EMAIL_USER")
+        os.getenv(
+            "EMAIL_USER"
+        )
     )
 
     password = _texto(
-        os.getenv("EMAIL_PASSWORD")
+        os.getenv(
+            "EMAIL_PASSWORD"
+        )
     )
 
     remitente = _texto(
-        os.getenv("EMAIL_FROM")
+        os.getenv(
+            "EMAIL_FROM"
+        )
     )
 
     nombre_remitente = _texto(
@@ -83,87 +101,177 @@ def obtener_configuracion_email():
         "false"
     )
 
+
     faltantes = []
 
     if not host:
-        faltantes.append("EMAIL_HOST")
-
-    if not remitente:
-        faltantes.append("EMAIL_FROM")
-
-    if usuario and not password:
-        faltantes.append("EMAIL_PASSWORD")
-
-    if faltantes:
-        raise ValueError(
-            "Falta configurar el servicio de correo: "
-            + ", ".join(faltantes)
+        faltantes.append(
+            "EMAIL_HOST"
         )
 
+    if not remitente:
+        faltantes.append(
+            "EMAIL_FROM"
+        )
+
+    if usuario and not password:
+        faltantes.append(
+            "EMAIL_PASSWORD"
+        )
+
+
+    if faltantes:
+
+        raise ValueError(
+            "Falta configurar el servicio de correo: "
+            + ", ".join(
+                faltantes
+            )
+        )
+
+
     return {
-        "host": host,
-        "port": port,
-        "usuario": usuario,
-        "password": password,
-        "remitente": remitente,
-        "nombre_remitente": nombre_remitente,
-        "reply_to": reply_to,
-        "usar_tls": usar_tls,
-        "usar_ssl": usar_ssl,
+        "host":
+            host,
+        "port":
+            port,
+        "usuario":
+            usuario,
+        "password":
+            password,
+        "remitente":
+            remitente,
+        "nombre_remitente":
+            nombre_remitente,
+        "reply_to":
+            reply_to,
+        "usar_tls":
+            usar_tls,
+        "usar_ssl":
+            usar_ssl,
     }
 
 
-def construir_asunto(datos):
-    evaluacion = _texto(
-        datos.get("evaluacion")
+def estudiante_tiene_inicio(
+    estudiante
+):
+
+    bloques = (
+        estudiante.get(
+            "bloques"
+        )
+        or
+        {}
     )
 
-    if evaluacion:
+    bloque_1 = (
+        bloques.get(
+            "bloque1"
+        )
+        or
+        {}
+    )
+
+    bloque_2 = (
+        bloques.get(
+            "bloque2"
+        )
+        or
+        {}
+    )
+
+    return bool(
+        bloque_1.get(
+            "inicio"
+        )
+        or
+        bloque_2.get(
+            "inicio"
+        )
+    )
+
+
+def construir_asunto(
+    datos
+):
+
+    curso = _texto(
+        datos.get(
+            "curso"
+        )
+    )
+
+    if curso:
+
         return (
             "Registro de inasistencia - "
-            f"{evaluacion}"
+            f"{curso}"
         )
 
-    return "Registro de inasistencia - VisionU"
+    return (
+        "Registro de inasistencia - VisionU"
+    )
 
 
-def construir_cuerpo(estudiante, datos):
+def construir_cuerpo(
+    estudiante,
+    datos,
+):
+
     nombre = _texto(
-        estudiante.get("nombre")
+        estudiante.get(
+            "nombre"
+        )
     )
 
     documento = _texto(
-        estudiante.get("documento")
+        estudiante.get(
+            "documento"
+        )
     )
 
     grado = _texto(
-        estudiante.get("grado")
-        or datos.get("grado")
+        estudiante.get(
+            "grado"
+        )
+        or
+        datos.get(
+            "grado"
+        )
     )
 
     grupo = _texto(
-        estudiante.get("grupo")
+        estudiante.get(
+            "grupo"
+        )
+        or
+        datos.get(
+            "grupo"
+        )
     )
 
     fecha = _texto(
-        datos.get("fecha")
+        datos.get(
+            "fecha"
+        )
     )
 
-    evaluacion = _texto(
-        datos.get("evaluacion")
+    curso = _texto(
+        datos.get(
+            "curso"
+        )
     )
 
-    jornada = _texto(
-        datos.get("jornada")
+    responsable = _texto(
+        datos.get(
+            "responsable"
+        )
     )
 
-    sesion = _texto(
-        datos.get("sesion")
-    )
 
     return f"""Hola, {nombre}:
 
-Te informamos que el día {fecha} se registró una inasistencia durante {evaluacion or "la jornada programada"}.
+Te informamos que el día {fecha} no se registró asistencia al simulacro presencial.
 
 Si cuentas con una justificación o soporte médico correspondiente a esta ausencia, por favor responde a este correo adjuntando el documento o la información necesaria para su revisión.
 
@@ -173,12 +281,11 @@ Datos del registro:
 
 Estudiante: {nombre}
 Documento: {documento}
+Curso: {curso}
 Grado: {grado}
 Grupo: {grupo}
 Fecha: {fecha}
-Evaluación: {evaluacion}
-Jornada: {jornada}
-Sesión: {sesion}
+Responsable: {responsable}
 
 Este mensaje fue generado desde VisionU como parte del proceso de control de asistencia.
 
@@ -190,44 +297,77 @@ Equipo VisionU
 
 def enviar_notificacion_inasistencia(
     estudiante,
-    datos
+    datos,
 ):
+
     correo_destino = _texto(
-        estudiante.get("correo")
+        estudiante.get(
+            "correo"
+        )
     )
 
+
     if not correo_destino:
+
         raise ValueError(
             "El estudiante no tiene correo registrado."
         )
 
-    if estudiante.get("asistio"):
+
+    if estudiante_tiene_inicio(
+        estudiante
+    ):
+
         raise ValueError(
-            "No se puede notificar una inasistencia "
-            "a un estudiante marcado como presente."
+            "No se puede notificar una inasistencia total "
+            "porque el estudiante tiene al menos un inicio registrado."
         )
 
-    configuracion = obtener_configuracion_email()
+
+    configuracion = (
+        obtener_configuracion_email()
+    )
+
 
     mensaje = EmailMessage()
 
-    mensaje["Subject"] = construir_asunto(
+
+    mensaje[
+        "Subject"
+    ] = construir_asunto(
         datos
     )
 
-    mensaje["From"] = formataddr(
+
+    mensaje[
+        "From"
+    ] = formataddr(
         (
-            configuracion["nombre_remitente"],
-            configuracion["remitente"],
+            configuracion[
+                "nombre_remitente"
+            ],
+            configuracion[
+                "remitente"
+            ],
         )
     )
 
-    mensaje["To"] = correo_destino
 
-    if configuracion["reply_to"]:
-        mensaje["Reply-To"] = configuracion[
+    mensaje[
+        "To"
+    ] = correo_destino
+
+
+    if configuracion[
+        "reply_to"
+    ]:
+
+        mensaje[
+            "Reply-To"
+        ] = configuracion[
             "reply_to"
         ]
+
 
     mensaje.set_content(
         construir_cuerpo(
@@ -236,50 +376,91 @@ def enviar_notificacion_inasistencia(
         )
     )
 
-    contexto_ssl = ssl.create_default_context()
 
-    if configuracion["usar_ssl"]:
+    contexto_ssl = (
+        ssl.create_default_context()
+    )
+
+
+    if configuracion[
+        "usar_ssl"
+    ]:
+
         servidor = smtplib.SMTP_SSL(
-            configuracion["host"],
-            configuracion["port"],
+            configuracion[
+                "host"
+            ],
+            configuracion[
+                "port"
+            ],
             timeout=30,
             context=contexto_ssl,
         )
+
     else:
+
         servidor = smtplib.SMTP(
-            configuracion["host"],
-            configuracion["port"],
+            configuracion[
+                "host"
+            ],
+            configuracion[
+                "port"
+            ],
             timeout=30,
         )
 
+
     try:
+
         servidor.ehlo()
 
+
         if (
-            not configuracion["usar_ssl"]
-            and configuracion["usar_tls"]
+            not configuracion[
+                "usar_ssl"
+            ]
+            and
+            configuracion[
+                "usar_tls"
+            ]
         ):
+
             servidor.starttls(
                 context=contexto_ssl
             )
 
             servidor.ehlo()
 
-        if configuracion["usuario"]:
+
+        if configuracion[
+            "usuario"
+        ]:
+
             servidor.login(
-                configuracion["usuario"],
-                configuracion["password"],
+                configuracion[
+                    "usuario"
+                ],
+                configuracion[
+                    "password"
+                ],
             )
+
 
         servidor.send_message(
             mensaje
         )
 
+
     finally:
+
         try:
+
             servidor.quit()
+
         except Exception:
+
             pass
+
 
     enviado_en = (
         datetime.now()
@@ -288,13 +469,20 @@ def enviar_notificacion_inasistencia(
         )
     )
 
+
     return {
-        "documento": _texto(
-            estudiante.get("documento")
-        ),
-        "correo": correo_destino,
-        "enviado": True,
-        "enviado_en": enviado_en,
+        "documento":
+            _texto(
+                estudiante.get(
+                    "documento"
+                )
+            ),
+        "correo":
+            correo_destino,
+        "enviado":
+            True,
+        "enviado_en":
+            enviado_en,
         "detalle":
             "Notificación enviada correctamente.",
     }

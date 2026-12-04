@@ -21,10 +21,6 @@ function Home() {
 
     <div className="page">
 
-      {/* ================================================= */}
-      {/* HEADER */}
-      {/* ================================================= */}
-
       <div className="page-header">
 
         <div>
@@ -48,45 +44,62 @@ function Home() {
       </div>
 
 
-      {/* ================================================= */}
-      {/* BIENVENIDA */}
-      {/* ================================================= */}
-
       <section className="welcome-panel">
 
-        <div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "28px",
+            width: "100%",
+            flexWrap: "wrap",
+          }}
+        >
 
-          <span className="welcome-label">
-            VISION U
-          </span>
+          <div
+            style={{
+              flex: "1 1 430px",
+            }}
+          >
 
-          <h2>
-            ¿Qué necesitas hacer hoy?
-          </h2>
+            <img
+              src="/visionu-logo.webp"
+              alt="VisionU - A un paso de la educación superior - Pre ICFES"
+              style={{
+                width: "100%",
+                maxWidth: "310px",
+                height: "auto",
+                display: "block",
+                marginBottom: "22px",
+                objectFit: "contain",
+              }}
+            />
 
-          <p>
+            <h2>
+              ¿Qué necesitas hacer hoy?
+            </h2>
 
-            Selecciona uno de los módulos
-            disponibles para comenzar.
+            <p>
+              Selecciona uno de los módulos
+              disponibles para comenzar.
+            </p>
 
-          </p>
+          </div>
 
-        </div>
 
-        <div className="welcome-decoration">
+          <div className="welcome-decoration">
 
-          <span />
-          <span />
-          <span />
+            <span />
+            <span />
+            <span />
+
+          </div>
 
         </div>
 
       </section>
 
-
-      {/* ================================================= */}
-      {/* MÓDULOS */}
-      {/* ================================================= */}
 
       <div className="section-title-row">
 
@@ -106,8 +119,6 @@ function Home() {
 
 
       <div className="modules-grid">
-
-        {/* PREMARCADO */}
 
         <article
           className="module-card module-card-active"
@@ -137,11 +148,9 @@ function Home() {
             </div>
 
             <p>
-
               Genera hojas personalizadas
               desde Excel con QR y guías OMR
               automáticas.
-
             </p>
 
           </div>
@@ -159,9 +168,9 @@ function Home() {
         </article>
 
 
-        {/* BIBLIOTECA */}
-
-        <article className="module-card module-card-disabled">
+        <article
+          className="module-card module-card-disabled"
+        >
 
           <div className="module-icon module-icon-muted">
 
@@ -176,10 +185,8 @@ function Home() {
             </h3>
 
             <p>
-
               Reutiliza plantillas PDF
               y listados de estudiantes.
-
             </p>
 
           </div>
@@ -191,11 +198,14 @@ function Home() {
         </article>
 
 
-        {/* ASISTENCIA */}
+        <article
+          className="module-card module-card-active"
+          onClick={() =>
+            navigate("/asistencia")
+          }
+        >
 
-        <article className="module-card module-card-disabled">
-
-          <div className="module-icon module-icon-muted">
+          <div className="module-icon">
 
             <ClipboardCheck size={25} />
 
@@ -203,31 +213,46 @@ function Home() {
 
           <div className="module-card-body">
 
-            <h3>
-              Asistencia
-            </h3>
+            <div className="module-title-row">
+
+              <h3>
+                Asistencia
+              </h3>
+
+              <span className="status-badge">
+                Disponible
+              </span>
+
+            </div>
 
             <p>
-
-              Administra asistencia,
-              horarios y bloques de aplicación.
-
+              Registra inicio y fin por sesión
+              y genera el formato institucional.
             </p>
 
           </div>
 
-          <span className="coming-soon">
-            Próximamente
-          </span>
+          <div className="module-footer">
+
+            <span>
+              Abrir módulo
+            </span>
+
+            <ArrowRight size={18} />
+
+          </div>
 
         </article>
 
 
-        {/* SALONES */}
+        <article
+          className="module-card module-card-active"
+          onClick={() =>
+            navigate("/salones")
+          }
+        >
 
-        <article className="module-card module-card-disabled">
-
-          <div className="module-icon module-icon-muted">
+          <div className="module-icon">
 
             <School size={25} />
 
@@ -235,29 +260,44 @@ function Home() {
 
           <div className="module-card-body">
 
-            <h3>
-              Salones
-            </h3>
+            <div className="module-title-row">
+
+              <h3>
+                Salones
+              </h3>
+
+              <span className="status-badge">
+                Disponible
+              </span>
+
+            </div>
 
             <p>
-
-              Distribuye estudiantes
-              automáticamente por salón.
-
+              Distribuye estudiantes al azar
+              respetando la capacidad de cada salón.
             </p>
 
           </div>
 
-          <span className="coming-soon">
-            Próximamente
-          </span>
+          <div className="module-footer">
+
+            <span>
+              Abrir módulo
+            </span>
+
+            <ArrowRight size={18} />
+
+          </div>
 
         </article>
 
       </div>
 
     </div>
+
   );
+
 }
+
 
 export default Home;

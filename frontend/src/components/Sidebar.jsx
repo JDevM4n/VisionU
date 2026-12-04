@@ -40,13 +40,17 @@ function Sidebar() {
         await verificarBackend();
 
         if (activo) {
-          setBackendOnline(true);
+          setBackendOnline(
+            true
+          );
         }
 
       } catch {
 
         if (activo) {
-          setBackendOnline(false);
+          setBackendOnline(
+            false
+          );
         }
 
       }
@@ -62,8 +66,13 @@ function Sidebar() {
       );
 
     return () => {
+
       activo = false;
-      clearInterval(intervalo);
+
+      clearInterval(
+        intervalo
+      );
+
     };
 
   }, []);
@@ -75,20 +84,26 @@ function Sidebar() {
 
       <div>
 
-        <div className="brand">
+        <div
+          className="brand"
+          style={{
+            paddingTop: "20px",
+            paddingBottom: "18px",
+          }}
+        >
 
-          <div className="brand-name">
-            <span className="brand-vision">
-              VISIÓN
-            </span>
-            <span className="brand-u">
-              U
-            </span>
-          </div>
-
-          <span className="brand-subtitle">
-            Gestión de evaluaciones
-          </span>
+          <img
+            src="/visionu-logo.webp"
+            alt="VisionU - A un paso de la educación superior - Pre ICFES"
+            style={{
+              width: "100%",
+              maxWidth: "185px",
+              height: "auto",
+              display: "block",
+              margin: "0 auto",
+              objectFit: "contain",
+            }}
+          />
 
         </div>
 
@@ -100,12 +115,19 @@ function Sidebar() {
             end
             className={({ isActive }) =>
               `nav-item ${
-                isActive ? "nav-item-active" : ""
+                isActive
+                  ? "nav-item-active"
+                  : ""
               }`
             }
           >
+
             <Home size={19} />
-            <span>Inicio</span>
+
+            <span>
+              Inicio
+            </span>
+
           </NavLink>
 
 
@@ -113,12 +135,19 @@ function Sidebar() {
             to="/premarcado"
             className={({ isActive }) =>
               `nav-item ${
-                isActive ? "nav-item-active" : ""
+                isActive
+                  ? "nav-item-active"
+                  : ""
               }`
             }
           >
+
             <FileText size={19} />
-            <span>Premarcado</span>
+
+            <span>
+              Premarcado
+            </span>
+
           </NavLink>
 
 
@@ -126,9 +155,17 @@ function Sidebar() {
             className="nav-item nav-item-disabled"
             disabled
           >
+
             <Library size={19} />
-            <span>Biblioteca</span>
-            <small>Próximamente</small>
+
+            <span>
+              Biblioteca
+            </span>
+
+            <small>
+              Próximamente
+            </small>
+
           </button>
 
 
@@ -136,23 +173,40 @@ function Sidebar() {
             to="/asistencia"
             className={({ isActive }) =>
               `nav-item ${
-                isActive ? "nav-item-active" : ""
+                isActive
+                  ? "nav-item-active"
+                  : ""
               }`
             }
           >
+
             <ClipboardCheck size={19} />
-            <span>Asistencia</span>
+
+            <span>
+              Asistencia
+            </span>
+
           </NavLink>
 
 
-          <button
-            className="nav-item nav-item-disabled"
-            disabled
+          <NavLink
+            to="/salones"
+            className={({ isActive }) =>
+              `nav-item ${
+                isActive
+                  ? "nav-item-active"
+                  : ""
+              }`
+            }
           >
+
             <School size={19} />
-            <span>Salones</span>
-            <small>Próximamente</small>
-          </button>
+
+            <span>
+              Salones
+            </span>
+
+          </NavLink>
 
         </nav>
 
@@ -174,10 +228,12 @@ function Sidebar() {
           />
 
           <span>
+
             {backendOnline
               ? "Sistema conectado"
               : "Backend desconectado"
             }
+
           </span>
 
         </div>
@@ -189,7 +245,10 @@ function Sidebar() {
       </div>
 
     </aside>
+
   );
+
 }
+
 
 export default Sidebar;

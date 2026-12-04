@@ -41,7 +41,11 @@ from services.premark_service import (
 
 from services.attendance_service import (
     generar_excel_asistencia,
-    generar_pdf_asistencia,
+)
+
+from services.room_service import (
+    distribuir_estudiantes,
+    generar_excel_salones,
 )
 
 from services.email_service import (
@@ -306,6 +310,13 @@ async def preview_excel(
                     getattr(
                         estudiante,
                         "correo",
+                        ""
+                    ),
+
+                "curso":
+                    getattr(
+                        estudiante,
+                        "curso",
                         ""
                     ),
 
@@ -1019,25 +1030,25 @@ def descargar_premark(
 # ASISTENCIA - MODELOS
 # =========================================================
 
-class RegistroJornada(BaseModel):
+class RegistroBloque(BaseModel):
 
-    entrada: str | None = None
+    inicio: str | None = None
 
-    salida: str | None = None
+    fin: str | None = None
 
 
-class JornadasAsistencia(BaseModel):
+class BloquesAsistencia(BaseModel):
 
-    manana: RegistroJornada = Field(
-        default_factory=RegistroJornada
+    bloque1: RegistroBloque = Field(
+        default_factory=RegistroBloque
     )
 
-    tarde: RegistroJornada = Field(
-        default_factory=RegistroJornada
+    bloque2: RegistroBloque = Field(
+        default_factory=RegistroBloque
     )
 
 
-class AsistenciaEstudiante(BaseModel):
+class EstudianteOperacion(BaseModel):
 
     documento: str
 
@@ -1053,8 +1064,10 @@ class AsistenciaEstudiante(BaseModel):
 
     correo: str = ""
 
-    jornadas: JornadasAsistencia = Field(
-        default_factory=JornadasAsistencia
+    curso: str = ""
+
+    bloques: BloquesAsistencia = Field(
+        default_factory=BloquesAsistencia
     )
 
     notificado: bool = False
@@ -1066,17 +1079,15 @@ class AsistenciaEstudiante(BaseModel):
 
 class AsistenciaBase(BaseModel):
 
-    fecha: str = ""
+    curso: str = ""
 
-    evaluacion: str = ""
+    responsable: str = ""
 
-    hoja: str = ""
+    grado: str
 
-    grado: str = ""
+    grupo: str = ""
 
-    jornada: str = ""
-
-    sesion: str = ""
+    fecha: str
 
 
 class AsistenciaExportacion(
@@ -1084,7 +1095,7 @@ class AsistenciaExportacion(
 ):
 
     estudiantes: list[
-        AsistenciaEstudiante
+        EstudianteOperacion
     ]
 
 
@@ -1092,11 +1103,11 @@ class NotificacionIndividual(
     AsistenciaBase
 ):
 
-    estudiante: AsistenciaEstudiante
+    estudiante: EstudianteOperacion
 
 
 # =========================================================
-# ASISTENCIA - EXPORTAR EXCEL
+# ASISTENCIA - EXPORTAR FORMATO OFICIAL
 # =========================================================
 
 @app.post(
@@ -1116,11 +1127,22 @@ def exportar_asistencia_excel(
             ),
         )
 
+    try:
 
-    contenido = generar_excel_asistencia(
-        datos.model_dump()
-    )
+        contenido = (
+            generar_excel_asistencia(
+                datos.model_dump()
+            )
+        )
 
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(
+                error
+            ),
+        )
 
     return StreamingResponse(
         contenido,
@@ -1136,49 +1158,47 @@ def exportar_asistencia_excel(
 
 
 # =========================================================
-# ASISTENCIA - EXPORTAR PDF
+# ASISTENCIA - NOTIFICAR AUSENCIA TOTAL
 # =========================================================
 
-@app.post(
-    "/asistencia/exportar/pdf"
-)
-def exportar_asistencia_pdf(
-    datos: AsistenciaExportacion
+def estudiante_tiene_registro(
+    estudiante
 ):
 
-    if not datos.estudiantes:
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "No hay estudiantes "
-                "para exportar."
-            ),
+    bloques = (
+        estudiante.get(
+            "bloques"
         )
-
-
-    contenido = generar_pdf_asistencia(
-        datos.model_dump()
+        or
+        {}
     )
 
-
-    return StreamingResponse(
-        contenido,
-        media_type=(
-            "application/pdf"
-        ),
-        headers={
-            "Content-Disposition":
-                'attachment; filename="Asistencia_VisionU.pdf"'
-        },
+    bloque_1 = (
+        bloques.get(
+            "bloque1"
+        )
+        or
+        {}
     )
 
+    bloque_2 = (
+        bloques.get(
+            "bloque2"
+        )
+        or
+        {}
+    )
 
-# =========================================================
-# ASISTENCIA - NOTIFICAR INDIVIDUAL
-# Solo se usa para ausencia total del día:
-# no hay entrada ni en mañana ni en tarde.
-# =========================================================
+    return bool(
+        bloque_1.get(
+            "inicio"
+        )
+        or
+        bloque_2.get(
+            "inicio"
+        )
+    )
+
 
 @app.post(
     "/asistencia/notificar"
@@ -1193,57 +1213,21 @@ def notificar_inasistencia(
         "estudiante"
     )
 
-
-    jornadas = (
-        estudiante.get(
-            "jornadas"
-        )
-        or
-        {}
-    )
-
-
-    manana = (
-        jornadas.get(
-            "manana"
-        )
-        or
-        {}
-    )
-
-
-    tarde = (
-        jornadas.get(
-            "tarde"
-        )
-        or
-        {}
-    )
-
-
-    if (
-        manana.get(
-            "entrada"
-        )
-        or
-        tarde.get(
-            "entrada"
-        )
+    if estudiante_tiene_registro(
+        estudiante
     ):
 
         raise HTTPException(
             status_code=400,
             detail=(
                 "El estudiante tiene al menos "
-                "una entrada registrada."
+                "un inicio registrado."
             ),
         )
 
-
     payload[
-        "jornada"
-    ] = "Mañana y Tarde"
-
+        "evaluacion"
+    ] = "Simulacro presencial"
 
     try:
 
@@ -1254,7 +1238,6 @@ def notificar_inasistencia(
             )
         )
 
-
     except Exception as error:
 
         raise HTTPException(
@@ -1264,10 +1247,6 @@ def notificar_inasistencia(
             ),
         )
 
-
-# =========================================================
-# ASISTENCIA - NOTIFICAR AUSENTES TOTALES
-# =========================================================
 
 @app.post(
     "/asistencia/notificar-ausentes"
@@ -1282,11 +1261,9 @@ def notificar_ausentes(
         "estudiantes"
     )
 
-
     payload[
-        "jornada"
-    ] = "Mañana y Tarde"
-
+        "evaluacion"
+    ] = "Simulacro presencial"
 
     resultados = []
 
@@ -1298,53 +1275,15 @@ def notificar_ausentes(
 
     omitidos = 0
 
-
     for estudiante in estudiantes:
 
-        jornadas = (
-            estudiante.get(
-                "jornadas"
-            )
-            or
-            {}
-        )
-
-
-        manana = (
-            jornadas.get(
-                "manana"
-            )
-            or
-            {}
-        )
-
-
-        tarde = (
-            jornadas.get(
-                "tarde"
-            )
-            or
-            {}
-        )
-
-
-        # Si tiene entrada en cualquiera de las dos jornadas,
-        # no es una ausencia total y no se notifica aquí.
-
-        if (
-            manana.get(
-                "entrada"
-            )
-            or
-            tarde.get(
-                "entrada"
-            )
+        if estudiante_tiene_registro(
+            estudiante
         ):
 
             omitidos += 1
 
             continue
-
 
         if estudiante.get(
             "notificado"
@@ -1354,7 +1293,6 @@ def notificar_ausentes(
 
             continue
 
-
         correo = str(
             estudiante.get(
                 "correo"
@@ -1362,7 +1300,6 @@ def notificar_ausentes(
             or
             ""
         ).strip()
-
 
         if not correo:
 
@@ -1386,7 +1323,6 @@ def notificar_ausentes(
 
             continue
 
-
         try:
 
             resultado = (
@@ -1396,13 +1332,11 @@ def notificar_ausentes(
                 )
             )
 
-
             enviados += 1
 
             resultados.append(
                 resultado
             )
-
 
         except Exception as error:
 
@@ -1426,7 +1360,6 @@ def notificar_ausentes(
                     ),
             })
 
-
     return {
         "enviados":
             enviados,
@@ -1439,3 +1372,138 @@ def notificar_ausentes(
         "resultados":
             resultados,
     }
+
+
+# =========================================================
+# SALONES - MODELOS
+# =========================================================
+
+class SalonConfiguracion(BaseModel):
+
+    nombre: str
+
+    capacidad: int
+
+
+class DistribuirSalonesRequest(BaseModel):
+
+    estudiantes: list[
+        EstudianteOperacion
+    ]
+
+    salones: list[
+        SalonConfiguracion
+    ]
+
+
+class SalonAsignacion(
+    EstudianteOperacion
+):
+
+    salon: str
+
+
+class ExportarSalonesRequest(BaseModel):
+
+    lugar: str = ""
+
+    grupo: str = ""
+
+    asignaciones: list[
+        SalonAsignacion
+    ]
+
+
+# =========================================================
+# SALONES - DISTRIBUCIÓN ALEATORIA
+# =========================================================
+
+@app.post(
+    "/salones/distribuir"
+)
+def distribuir_salones(
+    datos: DistribuirSalonesRequest
+):
+
+    try:
+
+        return distribuir_estudiantes(
+            [
+                estudiante.model_dump()
+                for estudiante
+                in datos.estudiantes
+            ],
+            [
+                salon.model_dump()
+                for salon
+                in datos.salones
+            ],
+        )
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(
+                error
+            ),
+        )
+
+
+# =========================================================
+# SALONES - EXPORTAR FORMATO OFICIAL
+# =========================================================
+
+@app.post(
+    "/salones/exportar/excel"
+)
+def exportar_salones_excel(
+    datos: ExportarSalonesRequest
+):
+
+    if not datos.asignaciones:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Primero debes realizar "
+                "la distribución de salones."
+            ),
+        )
+
+    try:
+
+        contenido = (
+            generar_excel_salones({
+                "lugar":
+                    datos.lugar,
+                "grupo":
+                    datos.grupo,
+                "asignaciones": [
+                    estudiante.model_dump()
+                    for estudiante
+                    in datos.asignaciones
+                ],
+            })
+        )
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(
+                error
+            ),
+        )
+
+    return StreamingResponse(
+        contenido,
+        media_type=(
+            "application/vnd.openxmlformats-"
+            "officedocument.spreadsheetml.sheet"
+        ),
+        headers={
+            "Content-Disposition":
+                'attachment; filename="Salones_VisionU.xlsx"'
+        },
+    )

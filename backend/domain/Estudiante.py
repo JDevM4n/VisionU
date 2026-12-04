@@ -7,17 +7,17 @@ class Estudiante:
         colegio,
         grupo,
         grado,
-        ciudad
+        ciudad,
     ):
 
         self.documento = self._texto_obligatorio(
             documento,
-            "El documento es obligatorio."
+            "El documento es obligatorio.",
         )
 
         self.nombre = self._texto_obligatorio(
             nombre,
-            "El nombre es obligatorio."
+            "El nombre es obligatorio.",
         )
 
         self.colegio = self._texto(
@@ -54,7 +54,7 @@ class Estudiante:
     def _texto_obligatorio(
         cls,
         valor,
-        mensaje
+        mensaje,
     ):
 
         texto = cls._texto(
@@ -73,13 +73,12 @@ class Estudiante:
     @classmethod
     def _validar_grado(
         cls,
-        grado
+        grado,
     ):
 
         grado_texto = cls._texto(
             grado
         )
-
 
         if not grado_texto.isdigit():
 
@@ -87,11 +86,9 @@ class Estudiante:
                 "El grado debe ser un número entre 1 y 11."
             )
 
-
         grado_numero = int(
             grado_texto
         )
-
 
         if (
             grado_numero < 1
@@ -102,7 +99,6 @@ class Estudiante:
             raise ValueError(
                 "El grado debe estar entre 1 y 11."
             )
-
 
         return str(
             grado_numero
@@ -130,6 +126,12 @@ class Estudiante:
                 getattr(
                     self,
                     "correo",
+                    ""
+                ),
+            "curso":
+                getattr(
+                    self,
+                    "curso",
                     ""
                 ),
         }

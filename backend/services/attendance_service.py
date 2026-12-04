@@ -1,22 +1,27 @@
+from copy import copy
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 
-import pymupdf
+from openpyxl import load_workbook
+from openpyxl.drawing.image import Image as ExcelImage
 
-from openpyxl import Workbook
-from openpyxl.styles import (
-    Alignment,
-    Border,
-    Font,
-    PatternFill,
-    Side,
+
+BASE_DIR = (
+    Path(__file__)
+    .resolve()
+    .parent
+    .parent
 )
 
+TEMPLATE_PATH = (
+    BASE_DIR
+    / "storage"
+    / "templates"
+    / "FormatoAsistencias.xlsx"
+)
 
-AZUL = "00425E"
-VERDE = "84B541"
-GRIS = "E9EEF1"
-BLANCO = "FFFFFF"
+FILAS_POR_PAGINA = 34
 
 
 def _texto(
@@ -31,56 +36,38 @@ def _texto(
     ).strip()
 
 
-def _fecha_legible(
+def _grado_numero(
     valor
 ):
 
-    valor = _texto(
+    texto = _texto(
         valor
     )
 
-    if not valor:
-        return ""
+    if not texto.isdigit():
 
-    try:
-
-        fecha = datetime.strptime(
-            valor,
-            "%Y-%m-%d"
+        raise ValueError(
+            "El grado debe estar entre 1 y 11."
         )
 
-        return fecha.strftime(
-            "%d/%m/%Y"
-        )
-
-    except ValueError:
-
-        return valor
-
-
-def _registro_jornada(
-    estudiante,
-    nombre
-):
-
-    jornadas = (
-        estudiante.get(
-            "jornadas"
-        )
-        or
-        {}
+    numero = int(
+        texto
     )
 
-    return (
-        jornadas.get(
-            nombre
-        )
+    if (
+        numero < 1
         or
-        {}
-    )
+        numero > 11
+    ):
+
+        raise ValueError(
+            "El grado debe estar entre 1 y 11."
+        )
+
+    return numero
 
 
-def _parsear_fecha_hora(
+def _parsear_iso(
     valor
 ):
 
@@ -102,979 +89,560 @@ def _parsear_fecha_hora(
         return None
 
 
-def _hora(
+def _poner_hora(
+    celda,
     valor
 ):
 
-    fecha = _parsear_fecha_hora(
+    fecha = _parsear_iso(
         valor
     )
 
     if fecha is None:
-        return ""
 
-    return fecha.strftime(
-        "%H:%M:%S"
+        celda.value = None
+
+        return
+
+    celda.value = (
+        fecha.time()
+    )
+
+    celda.number_format = (
+        "hh:mm:ss"
     )
 
 
-def _duracion_segundos(
-    entrada,
-    salida
+def _poner_fecha(
+    celda,
+    valor
 ):
 
-    entrada_dt = _parsear_fecha_hora(
-        entrada
+    valor = _texto(
+        valor
     )
 
-    salida_dt = _parsear_fecha_hora(
-        salida
-    )
+    if not valor:
+
+        celda.value = None
+
+        return
+
+    try:
+
+        fecha = datetime.strptime(
+            valor,
+            "%Y-%m-%d"
+        )
+
+        celda.value = (
+            fecha.date()
+        )
+
+        celda.number_format = (
+            "dd/mm/yyyy"
+        )
+
+    except ValueError:
+
+        celda.value = valor
 
 
-    if (
-        entrada_dt is None
+def _bloque(
+    estudiante,
+    nombre,
+):
+
+    bloques = (
+        estudiante.get(
+            "bloques"
+        )
         or
-        salida_dt is None
-    ):
-
-        return None
-
-
-    segundos = int(
-        (
-            salida_dt
-            - entrada_dt
-        ).total_seconds()
+        {}
     )
-
-
-    if segundos < 0:
-        return None
-
-
-    return segundos
-
-
-def _duracion_texto(
-    entrada,
-    salida
-):
-
-    segundos = _duracion_segundos(
-        entrada,
-        salida
-    )
-
-
-    if segundos is None:
-
-        if entrada and not salida:
-            return "EN CURSO"
-
-        return ""
-
-
-    horas = (
-        segundos
-        // 3600
-    )
-
-    minutos = (
-        segundos % 3600
-    ) // 60
-
 
     return (
-        f"{horas} h {minutos} min"
-    )
-
-
-def _asistio_jornada(
-    estudiante,
-    nombre
-):
-
-    registro = _registro_jornada(
-        estudiante,
-        nombre
-    )
-
-    return bool(
-        _texto(
-            registro.get(
-                "entrada"
-            )
-        )
-    )
-
-
-def _jornadas_texto(
-    estudiante
-):
-
-    manana = _asistio_jornada(
-        estudiante,
-        "manana"
-    )
-
-    tarde = _asistio_jornada(
-        estudiante,
-        "tarde"
-    )
-
-
-    if manana and tarde:
-        return "AMBAS"
-
-    if manana:
-        return "MAÑANA"
-
-    if tarde:
-        return "TARDE"
-
-    return "SIN REGISTRO"
-
-
-def _duracion_total_segundos(
-    estudiante
-):
-
-    total = 0
-
-
-    for nombre in [
-        "manana",
-        "tarde",
-    ]:
-
-        registro = _registro_jornada(
-            estudiante,
+        bloques.get(
             nombre
         )
-
-        duracion = _duracion_segundos(
-            registro.get(
-                "entrada"
-            ),
-            registro.get(
-                "salida"
-            ),
-        )
-
-
-        if duracion is not None:
-
-            total += duracion
-
-
-    return total
-
-
-def _segundos_texto(
-    segundos
-):
-
-    horas = (
-        segundos
-        // 3600
-    )
-
-    minutos = (
-        segundos % 3600
-    ) // 60
-
-
-    return (
-        f"{horas} h {minutos} min"
-    )
-
-
-def _estado_notificacion(
-    estudiante
-):
-
-    if (
-        _asistio_jornada(
-            estudiante,
-            "manana"
-        )
         or
-        _asistio_jornada(
-            estudiante,
-            "tarde"
-        )
-    ):
-
-        return "NO APLICA"
+        {}
+    )
 
 
-    if estudiante.get(
-        "notificado"
-    ):
-
-        return "ENVIADA"
-
-
-    if not _texto(
-        estudiante.get(
-            "correo"
-        )
-    ):
-
-        return "SIN CORREO"
-
-
-    return "PENDIENTE"
-
-
-def _resumen(
-    estudiantes
+def _leer_imagenes(
+    hoja
 ):
 
-    total = len(
-        estudiantes
-    )
+    imagenes = []
 
-
-    manana = sum(
-        1
-        for estudiante
-        in estudiantes
-        if _asistio_jornada(
-            estudiante,
-            "manana"
+    for imagen in list(
+        getattr(
+            hoja,
+            "_images",
+            []
         )
-    )
-
-
-    tarde = sum(
-        1
-        for estudiante
-        in estudiantes
-        if _asistio_jornada(
-            estudiante,
-            "tarde"
-        )
-    )
-
-
-    ambas = sum(
-        1
-        for estudiante
-        in estudiantes
-        if (
-            _asistio_jornada(
-                estudiante,
-                "manana"
-            )
-            and
-            _asistio_jornada(
-                estudiante,
-                "tarde"
-            )
-        )
-    )
-
-
-    sin_registro = sum(
-        1
-        for estudiante
-        in estudiantes
-        if (
-            not _asistio_jornada(
-                estudiante,
-                "manana"
-            )
-            and
-            not _asistio_jornada(
-                estudiante,
-                "tarde"
-            )
-        )
-    )
-
-
-    return {
-        "total":
-            total,
-        "manana":
-            manana,
-        "tarde":
-            tarde,
-        "ambas":
-            ambas,
-        "sin_registro":
-            sin_registro,
-    }
-
-
-def _estilo_encabezado(
-    hoja,
-    fila,
-    columnas
-):
-
-    for columna in range(
-        1,
-        columnas + 1
     ):
 
-        celda = hoja.cell(
-            row=fila,
-            column=columna
+        datos = imagen._data()
+
+        imagenes.append({
+            "datos":
+                datos,
+            "anchor":
+                copy(
+                    imagen.anchor
+                ),
+            "width":
+                imagen.width,
+            "height":
+                imagen.height,
+        })
+
+    hoja._images = []
+
+    for especificacion in imagenes:
+
+        nueva = ExcelImage(
+            BytesIO(
+                especificacion[
+                    "datos"
+                ]
+            )
         )
 
-        celda.font = Font(
-            bold=True,
-            color=BLANCO,
+        nueva.anchor = copy(
+            especificacion[
+                "anchor"
+            ]
         )
 
-        celda.fill = PatternFill(
-            "solid",
-            fgColor=AZUL,
+        nueva.width = especificacion[
+            "width"
+        ]
+
+        nueva.height = especificacion[
+            "height"
+        ]
+
+        hoja.add_image(
+            nueva
         )
 
-        celda.alignment = Alignment(
-            horizontal="center",
-            vertical="center",
-        )
+    return imagenes
 
 
-def _crear_hoja_jornada(
-    libro,
-    titulo,
-    estudiantes,
-    nombre_jornada
+def _copiar_hoja_con_imagenes(
+    workbook,
+    hoja_origen,
+    imagenes,
 ):
 
-    hoja = libro.create_sheet(
-        title=titulo
+    hoja_nueva = (
+        workbook.copy_worksheet(
+            hoja_origen
+        )
     )
 
+    for especificacion in imagenes:
 
-    encabezados = [
-        "#",
-        "DOCUMENTO",
-        "NOMBRE",
-        "COLEGIO",
-        "GRUPO",
-        "GRADO",
-        "CIUDAD",
-        "CORREO",
-        "ENTRADA",
-        "SALIDA",
-        "DURACIÓN",
-        "ESTADO",
+        nueva = ExcelImage(
+            BytesIO(
+                especificacion[
+                    "datos"
+                ]
+            )
+        )
+
+        nueva.anchor = copy(
+            especificacion[
+                "anchor"
+            ]
+        )
+
+        nueva.width = especificacion[
+            "width"
+        ]
+
+        nueva.height = especificacion[
+            "height"
+        ]
+
+        hoja_nueva.add_image(
+            nueva
+        )
+
+    return hoja_nueva
+
+def _paginar(
+    lista,
+    tamano,
+):
+
+    if not lista:
+        return [
+            []
+        ]
+
+    return [
+        lista[
+            indice:
+            indice + tamano
+        ]
+        for indice
+        in range(
+            0,
+            len(lista),
+            tamano,
+        )
     ]
 
 
-    for columna, encabezado in enumerate(
-        encabezados,
-        start=1
+def _limpiar_filas_10_11(
+    hoja
+):
+
+    for fila in range(
+        11,
+        45
     ):
 
-        hoja.cell(
-            row=1,
-            column=columna,
-            value=encabezado,
-        )
+        hoja[
+            f"A{fila}"
+        ] = None
+
+        hoja[
+            f"B{fila}"
+        ] = None
+
+        hoja[
+            f"C{fila}"
+        ] = None
+
+        hoja[
+            f"H{fila}"
+        ] = None
+
+        hoja[
+            f"J{fila}"
+        ] = None
+
+        hoja[
+            f"L{fila}"
+        ] = None
+
+        hoja[
+            f"N{fila}"
+        ] = None
 
 
-    _estilo_encabezado(
-        hoja,
-        1,
-        len(
-            encabezados
+def _limpiar_filas_1_9(
+    hoja
+):
+
+    for fila in range(
+        11,
+        45
+    ):
+
+        hoja[
+            f"A{fila}"
+        ] = None
+
+        hoja[
+            f"B{fila}"
+        ] = None
+
+        hoja[
+            f"C{fila}"
+        ] = None
+
+        hoja[
+            f"H{fila}"
+        ] = None
+
+        hoja[
+            f"J{fila}"
+        ] = None
+
+
+def _llenar_10_11(
+    hoja,
+    datos,
+    estudiantes,
+    pagina,
+    paginas,
+):
+
+    hoja[
+        "B5"
+    ] = _texto(
+        datos.get(
+            "curso"
         )
     )
 
-
-    borde = Border(
-        bottom=Side(
-            style="thin",
-            color=GRIS,
+    hoja[
+        "B6"
+    ] = _texto(
+        datos.get(
+            "responsable"
         )
     )
 
+    hoja[
+        "B7"
+    ] = _texto(
+        datos.get(
+            "grado"
+        )
+    )
+
+    hoja[
+        "J5"
+    ] = _texto(
+        datos.get(
+            "grupo"
+        )
+    )
+
+    _poner_fecha(
+        hoja[
+            "J6"
+        ],
+        datos.get(
+            "fecha"
+        ),
+    )
+
+    hoja[
+        "O4"
+    ] = (
+        f"Página {pagina} de {paginas}"
+    )
+
+    _limpiar_filas_10_11(
+        hoja
+    )
 
     for indice, estudiante in enumerate(
         estudiantes,
         start=1
     ):
 
-        registro = _registro_jornada(
+        fila = (
+            10
+            + indice
+        )
+
+        bloque_1 = _bloque(
             estudiante,
-            nombre_jornada
+            "bloque1",
         )
 
-
-        entrada = registro.get(
-            "entrada"
+        bloque_2 = _bloque(
+            estudiante,
+            "bloque2",
         )
 
-        salida = registro.get(
-            "salida"
-        )
-
-
-        asistio = bool(
-            entrada
-        )
-
-
-        valores = [
-            indice,
-            _texto(
-                estudiante.get(
-                    "documento"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "nombre"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "colegio"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "grupo"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "grado"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "ciudad"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "correo"
-                )
-            ),
-            _hora(
-                entrada
-            ),
-            _hora(
-                salida
-            ),
-            _duracion_texto(
-                entrada,
-                salida
-            ),
+        hoja[
+            f"A{fila}"
+        ] = (
             (
-                "ASISTIÓ"
-                if asistio
-                else
-                "NO ASISTIÓ"
-            ),
-        ]
+                pagina - 1
+            )
+            * FILAS_POR_PAGINA
+            + indice
+        )
 
+        hoja[
+            f"B{fila}"
+        ] = _texto(
+            estudiante.get(
+                "documento"
+            )
+        )
+
+        hoja[
+            f"C{fila}"
+        ] = _texto(
+            estudiante.get(
+                "nombre"
+            )
+        )
+
+        _poner_hora(
+            hoja[
+                f"H{fila}"
+            ],
+            bloque_1.get(
+                "inicio"
+            ),
+        )
+
+        _poner_hora(
+            hoja[
+                f"J{fila}"
+            ],
+            bloque_1.get(
+                "fin"
+            ),
+        )
+
+        _poner_hora(
+            hoja[
+                f"L{fila}"
+            ],
+            bloque_2.get(
+                "inicio"
+            ),
+        )
+
+        _poner_hora(
+            hoja[
+                f"N{fila}"
+            ],
+            bloque_2.get(
+                "fin"
+            ),
+        )
+
+
+def _llenar_1_9(
+    hoja,
+    datos,
+    estudiantes,
+    pagina,
+    paginas,
+):
+
+    hoja[
+        "C5"
+    ] = _texto(
+        datos.get(
+            "curso"
+        )
+    )
+
+    hoja[
+        "C6"
+    ] = _texto(
+        datos.get(
+            "responsable"
+        )
+    )
+
+    hoja[
+        "C7"
+    ] = _texto(
+        datos.get(
+            "grado"
+        )
+    )
+
+    hoja[
+        "J5"
+    ] = _texto(
+        datos.get(
+            "grupo"
+        )
+    )
+
+    _poner_fecha(
+        hoja[
+            "J6"
+        ],
+        datos.get(
+            "fecha"
+        ),
+    )
+
+    hoja[
+        "K4"
+    ] = (
+        f"Página {pagina} de {paginas}"
+    )
+
+    _limpiar_filas_1_9(
+        hoja
+    )
+
+    for indice, estudiante in enumerate(
+        estudiantes,
+        start=1
+    ):
 
         fila = (
-            indice
-            + 1
+            10
+            + indice
         )
 
+        sesion = _bloque(
+            estudiante,
+            "bloque1",
+        )
 
-        for columna, valor in enumerate(
-            valores,
-            start=1
-        ):
-
-            celda = hoja.cell(
-                row=fila,
-                column=columna,
-                value=valor,
+        hoja[
+            f"A{fila}"
+        ] = (
+            (
+                pagina - 1
             )
+            * FILAS_POR_PAGINA
+            + indice
+        )
 
-            celda.border = borde
-
-            celda.alignment = Alignment(
-                vertical="center",
+        hoja[
+            f"B{fila}"
+        ] = _texto(
+            estudiante.get(
+                "documento"
             )
+        )
 
+        hoja[
+            f"C{fila}"
+        ] = _texto(
+            estudiante.get(
+                "nombre"
+            )
+        )
 
-    anchos = {
-        "A": 6,
-        "B": 18,
-        "C": 38,
-        "D": 30,
-        "E": 14,
-        "F": 10,
-        "G": 18,
-        "H": 32,
-        "I": 14,
-        "J": 14,
-        "K": 17,
-        "L": 15,
-    }
+        _poner_hora(
+            hoja[
+                f"H{fila}"
+            ],
+            sesion.get(
+                "inicio"
+            ),
+        )
 
-
-    for columna, ancho in anchos.items():
-
-        hoja.column_dimensions[
-            columna
-        ].width = ancho
-
-
-    hoja.freeze_panes = "A2"
-
-    hoja.auto_filter.ref = (
-        f"A1:L{len(estudiantes) + 1}"
-    )
+        _poner_hora(
+            hoja[
+                f"J{fila}"
+            ],
+            sesion.get(
+                "fin"
+            ),
+        )
 
 
 def generar_excel_asistencia(
     datos
 ):
 
-    estudiantes = (
+    if not TEMPLATE_PATH.exists():
+
+        raise ValueError(
+            "No se encontró la plantilla "
+            "FormatoAsistencias.xlsx."
+        )
+
+    grado = _grado_numero(
         datos.get(
-            "estudiantes"
-        )
-        or
-        []
-    )
-
-
-    resumen = _resumen(
-        estudiantes
-    )
-
-
-    libro = Workbook()
-
-    hoja = libro.active
-
-    hoja.title = "Resumen"
-
-
-    hoja.merge_cells(
-        "A1:P1"
-    )
-
-    hoja["A1"] = (
-        "VISIÓN U - CONTROL DE JORNADAS Y PERMANENCIA"
-    )
-
-    hoja["A1"].font = Font(
-        bold=True,
-        size=16,
-        color=BLANCO,
-    )
-
-    hoja["A1"].fill = PatternFill(
-        "solid",
-        fgColor=AZUL,
-    )
-
-    hoja["A1"].alignment = Alignment(
-        horizontal="center",
-        vertical="center",
-    )
-
-    hoja.row_dimensions[
-        1
-    ].height = 28
-
-
-    metadatos = [
-        (
-            "Fecha",
-            _fecha_legible(
-                datos.get(
-                    "fecha"
-                )
-            )
-        ),
-        (
-            "Evaluación",
-            _texto(
-                datos.get(
-                    "evaluacion"
-                )
-            )
-        ),
-        (
-            "Hoja",
-            _texto(
-                datos.get(
-                    "hoja"
-                )
-            )
-        ),
-        (
-            "Grado",
-            _texto(
-                datos.get(
-                    "grado"
-                )
-            )
-        ),
-    ]
-
-
-    fila = 3
-
-
-    for etiqueta, valor in metadatos:
-
-        hoja.cell(
-            row=fila,
-            column=1,
-            value=etiqueta,
-        ).font = Font(
-            bold=True,
-            color=AZUL,
-        )
-
-        hoja.cell(
-            row=fila,
-            column=2,
-            value=valor,
-        )
-
-        fila += 1
-
-
-    datos_resumen = [
-        (
-            "Total",
-            resumen[
-                "total"
-            ]
-        ),
-        (
-            "Asistieron mañana",
-            resumen[
-                "manana"
-            ]
-        ),
-        (
-            "Asistieron tarde",
-            resumen[
-                "tarde"
-            ]
-        ),
-        (
-            "Ambas jornadas",
-            resumen[
-                "ambas"
-            ]
-        ),
-        (
-            "Sin registro",
-            resumen[
-                "sin_registro"
-            ]
-        ),
-    ]
-
-
-    for indice, (
-        etiqueta,
-        valor
-    ) in enumerate(
-        datos_resumen,
-        start=3
-    ):
-
-        hoja.cell(
-            row=indice,
-            column=4,
-            value=etiqueta,
-        ).font = Font(
-            bold=True,
-            color=AZUL,
-        )
-
-        hoja.cell(
-            row=indice,
-            column=5,
-            value=valor,
-        )
-
-
-    encabezados = [
-        "#",
-        "DOCUMENTO",
-        "NOMBRE",
-        "COLEGIO",
-        "GRUPO",
-        "GRADO",
-        "CIUDAD",
-        "CORREO",
-        "ENTRADA MAÑANA",
-        "SALIDA MAÑANA",
-        "DURACIÓN MAÑANA",
-        "ENTRADA TARDE",
-        "SALIDA TARDE",
-        "DURACIÓN TARDE",
-        "JORNADAS",
-        "TIEMPO TOTAL",
-        "NOTIFICACIÓN",
-    ]
-
-
-    fila_encabezado = 10
-
-
-    for columna, encabezado in enumerate(
-        encabezados,
-        start=1
-    ):
-
-        hoja.cell(
-            row=fila_encabezado,
-            column=columna,
-            value=encabezado,
-        )
-
-
-    _estilo_encabezado(
-        hoja,
-        fila_encabezado,
-        len(
-            encabezados
+            "grado"
         )
     )
-
-
-    borde = Border(
-        bottom=Side(
-            style="thin",
-            color=GRIS,
-        )
-    )
-
-
-    for indice, estudiante in enumerate(
-        estudiantes,
-        start=1
-    ):
-
-        manana = _registro_jornada(
-            estudiante,
-            "manana"
-        )
-
-        tarde = _registro_jornada(
-            estudiante,
-            "tarde"
-        )
-
-
-        valores = [
-            indice,
-            _texto(
-                estudiante.get(
-                    "documento"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "nombre"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "colegio"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "grupo"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "grado"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "ciudad"
-                )
-            ),
-            _texto(
-                estudiante.get(
-                    "correo"
-                )
-            ),
-            _hora(
-                manana.get(
-                    "entrada"
-                )
-            ),
-            _hora(
-                manana.get(
-                    "salida"
-                )
-            ),
-            _duracion_texto(
-                manana.get(
-                    "entrada"
-                ),
-                manana.get(
-                    "salida"
-                ),
-            ),
-            _hora(
-                tarde.get(
-                    "entrada"
-                )
-            ),
-            _hora(
-                tarde.get(
-                    "salida"
-                )
-            ),
-            _duracion_texto(
-                tarde.get(
-                    "entrada"
-                ),
-                tarde.get(
-                    "salida"
-                ),
-            ),
-            _jornadas_texto(
-                estudiante
-            ),
-            _segundos_texto(
-                _duracion_total_segundos(
-                    estudiante
-                )
-            ),
-            _estado_notificacion(
-                estudiante
-            ),
-        ]
-
-
-        fila_actual = (
-            fila_encabezado
-            + indice
-        )
-
-
-        for columna, valor in enumerate(
-            valores,
-            start=1
-        ):
-
-            celda = hoja.cell(
-                row=fila_actual,
-                column=columna,
-                value=valor,
-            )
-
-            celda.border = borde
-
-            celda.alignment = Alignment(
-                vertical="center",
-            )
-
-
-    anchos = {
-        "A": 6,
-        "B": 18,
-        "C": 36,
-        "D": 28,
-        "E": 13,
-        "F": 9,
-        "G": 18,
-        "H": 30,
-        "I": 16,
-        "J": 16,
-        "K": 18,
-        "L": 16,
-        "M": 16,
-        "N": 18,
-        "O": 17,
-        "P": 17,
-        "Q": 17,
-    }
-
-
-    for columna, ancho in anchos.items():
-
-        hoja.column_dimensions[
-            columna
-        ].width = ancho
-
-
-    hoja.freeze_panes = "A11"
-
-    hoja.auto_filter.ref = (
-        f"A10:Q{10 + len(estudiantes)}"
-    )
-
-
-    _crear_hoja_jornada(
-        libro,
-        "Jornada mañana",
-        estudiantes,
-        "manana"
-    )
-
-
-    _crear_hoja_jornada(
-        libro,
-        "Jornada tarde",
-        estudiantes,
-        "tarde"
-    )
-
-
-    salida = BytesIO()
-
-    libro.save(
-        salida
-    )
-
-    salida.seek(
-        0
-    )
-
-    return salida
-
-
-def _recortar(
-    texto,
-    limite
-):
-
-    texto = _texto(
-        texto
-    )
-
-    if len(
-        texto
-    ) <= limite:
-
-        return texto
-
-
-    return (
-        texto[
-            : limite - 1
-        ]
-        + "…"
-    )
-
-
-def generar_pdf_asistencia(
-    datos
-):
 
     estudiantes = (
         datos.get(
@@ -1084,343 +652,101 @@ def generar_pdf_asistencia(
         []
     )
 
-
-    resumen = _resumen(
-        estudiantes
+    nombre_plantilla = (
+        "1 a 9"
+        if grado <= 9
+        else
+        "10 y 11"
     )
 
+    paginas = _paginar(
+        estudiantes,
+        FILAS_POR_PAGINA,
+    )
 
-    documento = pymupdf.open()
+    workbook = load_workbook(
+        TEMPLATE_PATH
+    )
 
-
-    ancho = 842
-    alto = 595
-
-    margen_x = 28
-
-    y_inicio_tabla = 155
-
-    alto_fila = 17
-
-
-    columnas = [
-        (
-            "#",
-            28
-        ),
-        (
-            "DOCUMENTO",
-            55
-        ),
-        (
-            "NOMBRE",
-            140
-        ),
-        (
-            "MAÑANA",
-            355
-        ),
-        (
-            "TARDE",
-            470
-        ),
-        (
-            "JORNADAS",
-            585
-        ),
-        (
-            "TOTAL",
-            690
-        ),
+    hoja_base = workbook[
+        nombre_plantilla
     ]
 
+    imagenes_base = _leer_imagenes(
+        hoja_base
+    )
 
-    def nueva_pagina():
+    hojas_salida = []
 
-        pagina = documento.new_page(
-            width=ancho,
-            height=alto,
-        )
-
-
-        pagina.insert_text(
-            (
-                margen_x,
-                36
-            ),
-            "VISIÓN U",
-            fontsize=15,
-            fontname="helv",
-            color=(
-                0,
-                0.26,
-                0.37,
-            ),
-        )
-
-
-        pagina.insert_text(
-            (
-                margen_x,
-                59
-            ),
-            "CONTROL DE JORNADAS Y PERMANENCIA",
-            fontsize=17,
-            fontname="helv",
-        )
-
-
-        contexto = (
-            f"Fecha: {_fecha_legible(datos.get('fecha'))}    "
-            f"Evaluación: {_texto(datos.get('evaluacion')) or '-'}    "
-            f"Grado: {_texto(datos.get('grado'))}"
-        )
-
-
-        pagina.insert_text(
-            (
-                margen_x,
-                83
-            ),
-            contexto,
-            fontsize=8.5,
-            fontname="helv",
-        )
-
-
-        resumen_texto = (
-            f"Total: {resumen['total']}    "
-            f"Mañana: {resumen['manana']}    "
-            f"Tarde: {resumen['tarde']}    "
-            f"Ambas: {resumen['ambas']}    "
-            f"Sin registro: {resumen['sin_registro']}"
-        )
-
-
-        pagina.insert_text(
-            (
-                margen_x,
-                108
-            ),
-            resumen_texto,
-            fontsize=9.5,
-            fontname="helv",
-        )
-
-
-        pagina.draw_rect(
-            pymupdf.Rect(
-                margen_x,
-                130,
-                ancho - margen_x,
-                150,
-            ),
-            color=(
-                0,
-                0.26,
-                0.37,
-            ),
-            fill=(
-                0,
-                0.26,
-                0.37,
-            ),
-        )
-
-
-        for titulo, x in columnas:
-
-            pagina.insert_text(
-                (
-                    x,
-                    144
-                ),
-                titulo,
-                fontsize=7.1,
-                fontname="helv",
-                color=(
-                    1,
-                    1,
-                    1,
-                ),
-            )
-
-
-        return pagina
-
-
-    pagina = nueva_pagina()
-
-    y = y_inicio_tabla
-
-
-    for indice, estudiante in enumerate(
-        estudiantes,
+    for numero, pagina_estudiantes in enumerate(
+        paginas,
         start=1
     ):
 
-        if y > alto - 45:
+        if numero == 1:
 
-            pagina = nueva_pagina()
+            hoja = hoja_base
 
-            y = y_inicio_tabla
+        else:
 
-
-        manana = _registro_jornada(
-            estudiante,
-            "manana"
-        )
-
-        tarde = _registro_jornada(
-            estudiante,
-            "tarde"
-        )
-
-
-        manana_texto = (
-            (
-                f"{_hora(manana.get('entrada'))}"
-                f" - {_hora(manana.get('salida'))}"
+            hoja = _copiar_hoja_con_imagenes(
+                workbook,
+                hoja_base,
+                imagenes_base,
             )
-            if manana.get(
-                "entrada"
-            )
+
+        titulo = (
+            nombre_plantilla
+            if len(paginas) == 1
             else
-            "NO"
+            f"{nombre_plantilla} - {numero}"
         )
 
+        hoja.title = titulo
 
-        tarde_texto = (
-            (
-                f"{_hora(tarde.get('entrada'))}"
-                f" - {_hora(tarde.get('salida'))}"
+        if grado <= 9:
+
+            _llenar_1_9(
+                hoja,
+                datos,
+                pagina_estudiantes,
+                numero,
+                len(paginas),
             )
-            if tarde.get(
-                "entrada"
+
+        else:
+
+            _llenar_10_11(
+                hoja,
+                datos,
+                pagina_estudiantes,
+                numero,
+                len(paginas),
             )
-            else
-            "NO"
+
+        hojas_salida.append(
+            hoja
         )
 
-
-        valores = [
-            (
-                str(
-                    indice
-                ),
-                28
-            ),
-            (
-                _recortar(
-                    estudiante.get(
-                        "documento"
-                    ),
-                    14
-                ),
-                55
-            ),
-            (
-                _recortar(
-                    estudiante.get(
-                        "nombre"
-                    ),
-                    34
-                ),
-                140
-            ),
-            (
-                _recortar(
-                    manana_texto,
-                    22
-                ),
-                355
-            ),
-            (
-                _recortar(
-                    tarde_texto,
-                    22
-                ),
-                470
-            ),
-            (
-                _jornadas_texto(
-                    estudiante
-                ),
-                585
-            ),
-            (
-                _segundos_texto(
-                    _duracion_total_segundos(
-                        estudiante
-                    )
-                ),
-                690
-            ),
-        ]
-
-
-        for valor, x in valores:
-
-            pagina.insert_text(
-                (
-                    x,
-                    y + 11
-                ),
-                valor,
-                fontsize=7,
-                fontname="helv",
-            )
-
-
-        pagina.draw_line(
-            (
-                margen_x,
-                y + alto_fila
-            ),
-            (
-                ancho - margen_x,
-                y + alto_fila
-            ),
-            color=(
-                0.88,
-                0.9,
-                0.91,
-            ),
-            width=0.5,
-        )
-
-
-        y += alto_fila
-
-
-    for numero, pagina in enumerate(
-        documento,
-        start=1
+    for hoja in list(
+        workbook.worksheets
     ):
 
-        pagina.insert_text(
-            (
-                ancho - 92,
-                alto - 20
-            ),
-            f"Página {numero}",
-            fontsize=7,
-            fontname="helv",
-            color=(
-                0.45,
-                0.5,
-                0.54,
-            ),
-        )
+        if hoja not in hojas_salida:
 
+            workbook.remove(
+                hoja
+            )
+
+    workbook.active = 0
 
     salida = BytesIO()
 
-    documento.save(
+    workbook.save(
         salida
     )
 
-    documento.close()
+    workbook.close()
 
     salida.seek(
         0
