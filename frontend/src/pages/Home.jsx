@@ -64,7 +64,7 @@ function Home() {
           >
 
             <img
-              src="/visionu-logo.webp"
+              src="/visionu-logo-dark.png"
               alt="VisionU - A un paso de la educación superior - Pre ICFES"
               style={{
                 width: "100%",
